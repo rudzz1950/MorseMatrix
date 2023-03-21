@@ -24,6 +24,10 @@
 
 using namespace MorseMatrix;
 
+#ifndef MORSEMATRIX_RELAY_ONLY
+#define MORSEMATRIX_RELAY_ONLY 0
+#endif
+
 static Adafruit_SSD1306 display(OLED_WIDTH, OLED_HEIGHT, &Wire, -1);
 static Adafruit_NeoPixel statusLed(1, PIN_NEOPIXEL, NEO_GRB + NEO_KHZ800);
 static TwoButtonMorseInput morseInput;
@@ -171,10 +175,20 @@ static void renderOLED() {
         }
     }
 
+    // Bottom button legend bar (includes mesh hop / relay counters)
     display.drawFastHLine(0, 52, 128, SSD1306_WHITE);
     display.setCursor(0, 55);
-    display.print(g_silentMode ? "[.] [-] MUTE  ACK:" : "[.] [-] TONE  ACK:");
-    display.print(g_lastTxAcked ? "OK" : "--");
+#if MORSEMATRIX_RELAY_ONLY
+    display.printf("L:%u P:%u RLY:%lu",
+                   static_cast<unsigned>(bleNode.connectedLinkCount()),
+                   static_cast<unsigned>(bleNode.knownPeerCount()),
+                   static_cast<unsigned long>(bleNode.relayedPacketCount()));
+#else
+    display.printf("%s H:%u ACK:%s",
+                   g_silentMode ? "MUTE" : "TONE",
+                   static_cast<unsigned>(bleNode.activePeerHops()),
+                   g_lastTxAcked ? "OK" : "--");
+#endif
     display.display();
 }
 
@@ -244,7 +258,7 @@ void setup() {
         }
     });
 
-    bleNode.begin(MORSEMATRIX_NODE_NAME, staticKey);
+    bleNode.begin(MORSEMATRIX_NODE_NAME, staticKey, MORSEMATRIX_RELAY_ONLY != 0);
     delay(600);
     renderOLED();
 }

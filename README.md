@@ -18,6 +18,9 @@ Users tap out Morse messages directly on **two tactile front-panel buttons (`DOT
   - **Right Button (`SW2`, `GPIO33`)**: Tap for **Dash (`-`)** | Hold `1.4 s` for **Silent / Haptic-Only Mode**
   - **Chord (`DOT + DASH` together)**: Encrypt via Noise XX & transmit over BLE
   - Automatic letter commit (`0.7 s` pause) and word separator `/` (`1.7 s` pause) with live decoded preview on the 0.96" OLED
+- **Multi-Hop Controlled-Flood BLE Mesh**:
+  - Dual-role NimBLE Central + Peripheral supporting up to 3 outbound links plus concurrent inbound peers
+  - Blind intermediate relaying (`ALPHA ↔ RELAY ↔ BRAVO`): forwards opaque `256`-byte ciphertext with `TTL - 1` decrement, randomized relay jitter, split-horizon exclusion, and a 128-entry LRU packet deduplication cache (relays can never decrypt Morse traffic)
 - **End-to-End Encryption (`Noise_XX_25519_ChaChaPoly_SHA256`)**:
   - Ephemeral + static Curve25519 Diffie-Hellman mutual authentication & forward secrecy
   - ChaCha20-Poly1305 AEAD ciphertext with 1024-packet sliding-window replay defense
@@ -76,6 +79,9 @@ pio run -e node_a_alpha -t upload
 
 # Device 2 (Node B — BRAVO, 660 Hz sidetone)
 pio run -e node_b_bravo -t upload
+
+# Optional Device 3 (Node C — Blind Multi-Hop Mesh Repeater)
+pio run -e node_c_relay -t upload
 ```
 
 ### 2. Run the End-to-End Verification Suite

@@ -79,10 +79,10 @@ def unpad_bucket(data: bytes) -> bytes:
     return data
 
 
-def encode_mesh_v1(msg_type: int, sender_id: bytes, recipient_id: bytes, payload: bytes, ts_ms: int = 1679389800000) -> bytes:
-    flags = 0x01
-    hdr = struct.pack(">BBBQBH", 1, msg_type, 7, ts_ms, flags, len(payload))
-    frame = hdr + sender_id + recipient_id + payload
+def encode_mesh_v1(msg_type: int, sender_id: bytes, recipient_id: bytes, payload: bytes, ts_ms: int = 1679389800000, ttl: int = 7) -> bytes:
+    flags = 0x01 if recipient_id else 0x00
+    hdr = struct.pack(">BBBQBH", 1, msg_type, ttl, ts_ms, flags, len(payload))
+    frame = hdr + sender_id + (recipient_id if recipient_id else b"") + payload
     if msg_type in (MSG_TYPE_NOISE_HANDSHAKE, MSG_TYPE_NOISE_ENCRYPTED):
         return pad_to_bucket(frame)
     return frame
@@ -94,8 +94,10 @@ def decode_mesh_v1(raw: bytes):
     ver, mtype, ttl, ts, flags, plen = struct.unpack(">BBBQBH", buf[:14])
     assert ver == 1
     sender = buf[14:22]
-    recipient = buf[22:30]
-    payload = buf[30:30 + plen]
+    has_recip = (flags & 0x01) != 0
+    recipient = buf[22:30] if has_recip else b""
+    offset = 30 if has_recip else 22
+    payload = buf[offset:offset + plen]
     return {"type": mtype, "ttl": ttl, "ts": ts, "sender": sender, "recipient": recipient, "payload": payload}
 
 
@@ -281,15 +283,65 @@ def check_sexpr_balance(path: Path):
     assert depth == 0 and not in_str, f"Unbalanced S-expression in {path} (depth={depth})"
 
 
+class BlindMeshRelay:
+    """Simulates firmware/src/ble_mesh.cpp blind multi-hop relay behavior:
+    LRU seen-packet deduplication (TTL-excluded digest), TTL-1 decrement, and split-horizon forwarding."""
+
+    def __init__(self, name: str):
+        self.name = name
+        self.peer_id = hashlib.sha256(os.urandom(32)).digest()[:8]
+        self.seen = set()
+        self.forwarded = 0
+        self.dedup_drops = 0
+        self.ttl_drops = 0
+        self.observed_wires = []
+
+    @staticmethod
+    def _digest(pkt: dict) -> bytes:
+        h = hashlib.sha256()
+        h.update(pkt["sender"])
+        h.update(pkt["recipient"])
+        h.update(bytes([pkt["type"]]))
+        h.update(struct.pack(">Q", pkt["ts"]))
+        h.update(pkt["payload"])
+        return h.digest()[:8]
+
+    def process_inbound(self, raw_wire: bytes, source_link: str, neighbor_links: list):
+        self.observed_wires.append(raw_wire)
+        pkt = decode_mesh_v1(raw_wire)
+        d = self._digest(pkt)
+        if d in self.seen:
+            self.dedup_drops += 1
+            return []
+        self.seen.add(d)
+
+        if pkt["recipient"] == self.peer_id:
+            return []
+        if pkt["ttl"] <= 1:
+            self.ttl_drops += 1
+            return []
+
+        fwd_wire = encode_mesh_v1(
+            pkt["type"], pkt["sender"], pkt["recipient"], pkt["payload"],
+            ts_ms=pkt["ts"], ttl=pkt["ttl"] - 1
+        )
+        out = []
+        for link in neighbor_links:
+            if link != source_link:  # Split-horizon exclusion
+                out.append((link, fwd_wire))
+                self.forwarded += 1
+        return out
+
+
 def run_all():
-    print("=== [1/6] Morse Codec Round-Trip Verification ===")
+    print("=== [1/7] Morse Codec Round-Trip Verification ===")
     for msg in ["SOS", "HELLO BRAVO 2023", "MEET AT DOCK 4 @ 09:30!"]:
         m = text_to_morse(msg)
         d = morse_to_text(m)
         assert d == msg, f"Mismatch: {msg} -> {m} -> {d}"
         print(f"  OK: '{msg}' <-> '{m}'")
 
-    print("\n=== [2/6] Noise_XX_25519_ChaChaPoly_SHA256 Handshake (Node A <-> Node B) ===")
+    print("\n=== [2/7] Noise_XX_25519_ChaChaPoly_SHA256 Handshake (Node A <-> Node B) ===")
     alpha = NoiseXXPeer("ALPHA", initiator=True)
     bravo = NoiseXXPeer("BRAVO", initiator=False)
 
@@ -309,7 +361,7 @@ def run_all():
     assert alpha.send_c.key == bravo.recv_c.key and bravo.send_c.key == alpha.recv_c.key
     print(f"  OK: Mutual E2EE Locked | ALPHA={alpha.peer_id.hex().upper()} <-> BRAVO={bravo.peer_id.hex().upper()} | SAS={alpha.sas:06d}")
 
-    print("\n=== [3/6] Bidirectional Encrypted Morse Exchange & Traffic-Analysis Padding ===")
+    print("\n=== [3/7] Bidirectional Encrypted Morse Exchange & Traffic-Analysis Padding ===")
     secret_a = "SOS MEET AT DOCK 4"
     morse_a = text_to_morse(secret_a)
     msg_id_a = os.urandom(8)
@@ -333,7 +385,7 @@ def run_all():
     assert ack_plain[0] == NOISE_PAYLOAD_MORSE_ACK and ack_plain[1:] == msg_id_a
     print("  OK: Encrypted MorseAck (0x31) verified end-to-end")
 
-    print("\n=== [4/6] Adversarial Security Tests (Tamper, Replay, Eavesdropper) ===")
+    print("\n=== [4/7] Adversarial Security Tests (Tamper, Replay, Eavesdropper) ===")
     tampered_ct = bytearray(ct_a)
     tampered_ct[10] ^= 0x01
     try:
@@ -355,7 +407,68 @@ def run_all():
     except Exception:
         print("  OK: Passive BLE eavesdropper CANNOT decrypt ciphertext (ChaCha20-Poly1305)")
 
-    print("\n=== [5/6] Hardware, KiCad S-Expression, BOM, SPICE, STL & LICENSE Audit ===")
+    print("\n=== [5/7] 3-Node Multi-Hop Mesh Relay (ALPHA <-> RELAY <-> BRAVO, No Direct Link) ===")
+    m_alpha = NoiseXXPeer("ALPHA", initiator=True)
+    m_bravo = NoiseXXPeer("BRAVO", initiator=False)
+    relay = BlindMeshRelay("RELAY")
+    links = ["link_alpha", "link_bravo"]
+
+    # Flight 1: ALPHA -> RELAY -> BRAVO (TTL 7 -> 6)
+    h1_wire = encode_mesh_v1(MSG_TYPE_NOISE_HANDSHAKE, m_alpha.peer_id, m_bravo.peer_id, m_alpha.write_msg1(), ts_ms=1001, ttl=7)
+    out1 = relay.process_inbound(h1_wire, "link_alpha", links)
+    assert len(out1) == 1 and out1[0][0] == "link_bravo" and len(out1[0][1]) == 256
+    assert decode_mesh_v1(out1[0][1])["ttl"] == 6
+    m_bravo.read_msg1(decode_mesh_v1(out1[0][1])["payload"])
+
+    # Duplicate flood echo arriving at RELAY must be dropped by LRU dedup cache
+    assert relay.process_inbound(h1_wire, "link_alpha", links) == []
+    assert relay.dedup_drops == 1
+
+    # Flight 2: BRAVO -> RELAY -> ALPHA
+    h2_wire = encode_mesh_v1(MSG_TYPE_NOISE_HANDSHAKE, m_bravo.peer_id, m_alpha.peer_id, m_bravo.write_msg2(), ts_ms=1002, ttl=7)
+    out2 = relay.process_inbound(h2_wire, "link_bravo", links)
+    assert len(out2) == 1 and out2[0][0] == "link_alpha"
+    m_alpha.read_msg2(decode_mesh_v1(out2[0][1])["payload"])
+
+    # Flight 3: ALPHA -> RELAY -> BRAVO
+    h3_wire = encode_mesh_v1(MSG_TYPE_NOISE_HANDSHAKE, m_alpha.peer_id, m_bravo.peer_id, m_alpha.write_msg3(), ts_ms=1003, ttl=7)
+    out3 = relay.process_inbound(h3_wire, "link_alpha", links)
+    assert len(out3) == 1 and out3[0][0] == "link_bravo"
+    m_bravo.read_msg3(decode_mesh_v1(out3[0][1])["payload"])
+    assert m_alpha.sas == m_bravo.sas
+
+    # Encrypted Morse message over 2 hops: ALPHA -> RELAY -> BRAVO
+    mesh_secret = "MESH RELAY TEST OK"
+    mesh_morse = text_to_morse(mesh_secret)
+    mesh_msg_id = os.urandom(8)
+    mesh_ct = m_alpha.send_c.encrypt(encode_morse_tlv(mesh_msg_id, mesh_morse))
+    mesh_wire = encode_mesh_v1(MSG_TYPE_NOISE_ENCRYPTED, m_alpha.peer_id, m_bravo.peer_id, mesh_ct, ts_ms=1004, ttl=7)
+    out_msg = relay.process_inbound(mesh_wire, "link_alpha", links)
+    assert len(out_msg) == 1 and out_msg[0][0] == "link_bravo" and len(out_msg[0][1]) == 256
+    pkt_at_bravo = decode_mesh_v1(out_msg[0][1])
+    assert pkt_at_bravo["ttl"] == 6
+    dec_mesh = decode_morse_tlv(m_bravo.recv_c.decrypt(pkt_at_bravo["payload"]))
+    assert dec_mesh["text"] == mesh_secret and dec_mesh["morse"] == mesh_morse
+
+    # Encrypted ACK over 2 hops: BRAVO -> RELAY -> ALPHA
+    mesh_ack_ct = m_bravo.send_c.encrypt(bytes([NOISE_PAYLOAD_MORSE_ACK]) + mesh_msg_id)
+    mesh_ack_wire = encode_mesh_v1(MSG_TYPE_NOISE_ENCRYPTED, m_bravo.peer_id, m_alpha.peer_id, mesh_ack_ct, ts_ms=1005, ttl=7)
+    out_ack = relay.process_inbound(mesh_ack_wire, "link_bravo", links)
+    assert len(out_ack) == 1 and out_ack[0][0] == "link_alpha"
+    dec_ack = m_alpha.recv_c.decrypt(decode_mesh_v1(out_ack[0][1])["payload"])
+    assert dec_ack[0] == NOISE_PAYLOAD_MORSE_ACK and dec_ack[1:] == mesh_msg_id
+
+    # TTL=1 expiry check (must NOT forward)
+    ttl1_wire = encode_mesh_v1(MSG_TYPE_NOISE_ENCRYPTED, m_alpha.peer_id, m_bravo.peer_id, b"\xAA" * 32, ts_ms=1006, ttl=1)
+    assert relay.process_inbound(ttl1_wire, "link_alpha", links) == []
+    assert relay.ttl_drops == 1
+
+    # Verify blind RELAY never saw any plaintext or Morse dots/dashes
+    for w in relay.observed_wires:
+        assert b"MESH" not in w and b"RELAY" not in w and b"-- ." not in w
+    print(f"  OK: 2-Hop E2EE Handshake + Morse + ACK succeeded via blind RELAY (SAS={m_alpha.sas:06d}, relayed={relay.forwarded}, dedup_drops={relay.dedup_drops}, ttl_drops={relay.ttl_drops})")
+
+    print("\n=== [6/7] Hardware, KiCad S-Expression, BOM, SPICE, STL & LICENSE Audit ===")
     required_files = [
         ROOT / "LICENSE",
         ROOT / "README.md",
@@ -391,7 +504,7 @@ def run_all():
     assert "MIT License" in lic_text and "Anirudh Bharadwaj" in lic_text
     print(f"  OK: All {len(required_files)} artifacts + MIT LICENSE verified!")
 
-    print("\n=== [6/6] Clean Branding Scan ===")
+    print("\n=== [7/7] Clean Branding Scan ===")
     forbidden = [b"bit" + b"chat", b"permissionless" + b"tech", b"bit" + b"morse"]
     text_exts = {".h", ".cpp", ".c", ".ini", ".py", ".md", ".scad", ".cir", ".csv", ".json", ".kicad_sch", ".kicad_pcb", ".kicad_pro"}
     for p in ROOT.rglob("*"):
