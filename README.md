@@ -18,9 +18,9 @@ Users tap out Morse messages directly on **two tactile front-panel buttons (`DOT
   - **Right Button (`SW2`, `GPIO33`)**: Tap for **Dash (`-`)** | Hold `1.4 s` for **Silent / Haptic-Only Mode**
   - **Chord (`DOT + DASH` together)**: Encrypt via Noise XX & transmit over BLE
   - Automatic letter commit (`0.7 s` pause) and word separator `/` (`1.7 s` pause) with live decoded preview on the 0.96" OLED
-- **Multi-Hop Controlled-Flood BLE Mesh**:
-  - Dual-role NimBLE Central + Peripheral supporting up to 3 outbound links plus concurrent inbound peers
-  - Blind intermediate relaying (`ALPHA ↔ RELAY ↔ BRAVO`): forwards opaque `256`-byte ciphertext with `TTL - 1` decrement, randomized relay jitter, split-horizon exclusion, and a 128-entry LRU packet deduplication cache (relays can never decrypt Morse traffic)
+- **Multi-Hop Controlled-Flood BLE Mesh (Scales to N Nodes, up to 7 Hops / 32+ Peers)**:
+  - Dual-role NimBLE Central + Peripheral supporting up to 4 outbound links + concurrent inbound peers (`CONFIG_BT_NIMBLE_MAX_CONNECTIONS = 6`) and a 32-peer Noise XX session table (`/peers` and `/peer <NAME>` switching)
+  - Blind intermediate relaying (`ALPHA ↔ R1 ↔ {R2,R3} ↔ R4 ↔ BRAVO`): forwards opaque `256`-byte ciphertext with `TTL - 1` decrement (up to 7 hops), randomized relay jitter, split-horizon exclusion, and a 256-entry LRU packet deduplication cache that suppresses cycles/loops without ever decrypting Morse traffic
 - **End-to-End Encryption (`Noise_XX_25519_ChaChaPoly_SHA256`)**:
   - Ephemeral + static Curve25519 Diffie-Hellman mutual authentication & forward secrecy
   - ChaCha20-Poly1305 AEAD ciphertext with 1024-packet sliding-window replay defense

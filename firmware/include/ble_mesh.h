@@ -65,17 +65,21 @@ struct SeenPacketEntry {
 /// Supports direct 1-hop links AND blind multi-hop relaying (TTL decrement + LRU dedup + split horizon).
 class BleMeshNode {
 public:
-    static constexpr size_t   MAX_OUTBOUND_LINKS = 3;
-    static constexpr size_t   MAX_MESH_PEERS     = 8;
-    static constexpr size_t   SEEN_CACHE_SIZE    = 128;
+    static constexpr size_t   MAX_OUTBOUND_LINKS = 4;
+    static constexpr size_t   MAX_MESH_PEERS     = 32;
+    static constexpr size_t   SEEN_CACHE_SIZE    = 256;
     static constexpr uint32_t SEEN_EXPIRY_MS     = 300000; // 5 minutes
-    static constexpr uint8_t  DEFAULT_ORIGIN_TTL = 7;
+    static constexpr uint8_t  DEFAULT_ORIGIN_TTL = 7;      // Up to 7 hops (8+ nodes linear, 32+ nodes branched)
 
     void begin(const String& nodeName, const X25519KeyPair& staticKey, bool relayOnly = false);
     void loop();
 
     /// Encrypts and sends Morse to the active Noise-locked peer (direct or multi-hop via mesh relays).
     bool sendEncryptedMorse(const String& morseSymbols, uint8_t wpm, uint8_t flags, uint8_t msgIdOut[8]);
+
+    /// Select an active Noise-locked peer by nickname (for meshes with 3+ end-nodes).
+    bool selectPeerByName(const String& nickname);
+    void listPeersToSerial() const;
 
     LinkStatus status() const { return _status; }
     const String& peerName() const { return _activePeerName; }

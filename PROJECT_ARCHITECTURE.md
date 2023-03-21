@@ -35,7 +35,7 @@
 2. **Encrypted Type Tagging (`0x30` Morse / `0x31` Ack)**: Payload type bytes sit *inside* the authenticated ciphertext, hiding payload semantics from passive radio observers.
 3. **256-Byte Traffic-Analysis Padding**: Noise handshake and encrypted Morse packets are PKCS#7-padded to a 256-byte stride so short and long Morse messages produce identical on-air packet lengths.
 4. **Tamper & Replay Defense**: 16-byte Poly1305 AEAD tags reject any flipped bit, and a 1024-packet sliding-window bitmap drops replayed frames while supporting out-of-order delivery.
-5. **Multi-Hop Blind Relaying (`ALPHA ↔ RELAY ↔ BRAVO`)**: Every ESP32 node runs dual-role NimBLE Central + Peripheral with a 128-entry LRU seen-packet cache (TTL-excluded SHA-256 digest), `TTL - 1` decrement (`origin TTL = 7`), `15–65 ms` collision-avoidance jitter, and split-horizon link exclusion. Intermediate repeaters (`[env:node_c_relay]`) forward opaque 256-byte frames without holding session keys.
+5. **Scalable Multi-Hop Blind Relaying (N-Node Mesh, up to 7 Hops / 32 Peers)**: Every ESP32 node runs dual-role NimBLE Central + Peripheral (`MAX_OUTBOUND_LINKS = 4`, `CONFIG_BT_NIMBLE_MAX_CONNECTIONS = 6`) with a 256-entry LRU seen-packet cache (TTL-excluded SHA-256 digest), `TTL - 1` decrement (`origin TTL = 7`), `15–65 ms` collision-avoidance jitter, and split-horizon link exclusion. Supports arbitrary N-node chains and looping diamond topologies (`ALPHA ↔ R1 ↔ {R2,R3} ↔ R4 ↔ BRAVO`) with zero broadcast storms and zero plaintext exposure to relays.
 
 ---
 

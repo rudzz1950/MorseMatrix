@@ -198,6 +198,20 @@ static void handleSerialInput() {
     line.trim();
     if (line.length() == 0) return;
 
+    if (line.equalsIgnoreCase("/peers")) {
+        bleNode.listPeersToSerial();
+        return;
+    }
+    if (line.startsWith("/peer ")) {
+        String target = line.substring(6);
+        target.trim();
+        if (!bleNode.selectPeerByName(target)) {
+            Serial.printf("[WARN] Peer '%s' not found in mesh table\n", target.c_str());
+        }
+        renderOLED();
+        return;
+    }
+
     String morse = textToMorse(line);
     uint8_t flags = MORSE_FLAG_HAPTIC | (g_silentMode ? MORSE_FLAG_SILENT : 0);
     if (bleNode.sendEncryptedMorse(morse, DEFAULT_WPM, flags, g_pendingMsgId)) {

@@ -407,66 +407,86 @@ def run_all():
     except Exception:
         print("  OK: Passive BLE eavesdropper CANNOT decrypt ciphertext (ChaCha20-Poly1305)")
 
-    print("\n=== [5/7] 3-Node Multi-Hop Mesh Relay (ALPHA <-> RELAY <-> BRAVO, No Direct Link) ===")
+    print("\n=== [5/7] 6-Node Diamond Multi-Hop Mesh (ALPHA <-> R1 <-> {R2,R3} <-> R4 <-> BRAVO, 4 Hops + Loop) ===")
     m_alpha = NoiseXXPeer("ALPHA", initiator=True)
     m_bravo = NoiseXXPeer("BRAVO", initiator=False)
-    relay = BlindMeshRelay("RELAY")
-    links = ["link_alpha", "link_bravo"]
+    relays = {name: BlindMeshRelay(name) for name in ("R1", "R2", "R3", "R4")}
+    # Adjacency graph with a redundant diamond loop (R1-R2-R4-R3-R1) — zero direct link ALPHA<->BRAVO
+    adj = {
+        "ALPHA": ["R1"],
+        "R1":    ["ALPHA", "R2", "R3"],
+        "R2":    ["R1", "R4"],
+        "R3":    ["R1", "R4"],
+        "R4":    ["R2", "R3", "BRAVO"],
+        "BRAVO": ["R4"],
+    }
 
-    # Flight 1: ALPHA -> RELAY -> BRAVO (TTL 7 -> 6)
+    def flood_mesh(origin: str, wire: bytes):
+        """Simulates multi-hop controlled-flood propagation across all 6 nodes until queue settles."""
+        delivered = {"ALPHA": [], "BRAVO": []}
+        queue = [(origin, nb, wire) for nb in adj[origin]]
+        steps = 0
+        while queue:
+            src, dst, frame = queue.pop(0)
+            steps += 1
+            assert steps < 200, "Broadcast storm detected! Dedup/TTL failed!"
+            if dst in delivered:
+                delivered[dst].append(frame)
+            else:
+                for nxt, fwd in relays[dst].process_inbound(frame, src, adj[dst]):
+                    queue.append((dst, nxt, fwd))
+        return delivered
+
+    # 3-flight Noise_XX handshake across 6-node diamond mesh (3 relay hops / 4 radio hops: TTL 7 -> 6 -> 5 -> 4)
     h1_wire = encode_mesh_v1(MSG_TYPE_NOISE_HANDSHAKE, m_alpha.peer_id, m_bravo.peer_id, m_alpha.write_msg1(), ts_ms=1001, ttl=7)
-    out1 = relay.process_inbound(h1_wire, "link_alpha", links)
-    assert len(out1) == 1 and out1[0][0] == "link_bravo" and len(out1[0][1]) == 256
-    assert decode_mesh_v1(out1[0][1])["ttl"] == 6
-    m_bravo.read_msg1(decode_mesh_v1(out1[0][1])["payload"])
+    d1 = flood_mesh("ALPHA", h1_wire)
+    assert len(d1["BRAVO"]) >= 1 and decode_mesh_v1(d1["BRAVO"][0])["ttl"] == 4
+    m_bravo.read_msg1(decode_mesh_v1(d1["BRAVO"][0])["payload"])
 
-    # Duplicate flood echo arriving at RELAY must be dropped by LRU dedup cache
-    assert relay.process_inbound(h1_wire, "link_alpha", links) == []
-    assert relay.dedup_drops == 1
-
-    # Flight 2: BRAVO -> RELAY -> ALPHA
     h2_wire = encode_mesh_v1(MSG_TYPE_NOISE_HANDSHAKE, m_bravo.peer_id, m_alpha.peer_id, m_bravo.write_msg2(), ts_ms=1002, ttl=7)
-    out2 = relay.process_inbound(h2_wire, "link_bravo", links)
-    assert len(out2) == 1 and out2[0][0] == "link_alpha"
-    m_alpha.read_msg2(decode_mesh_v1(out2[0][1])["payload"])
+    d2 = flood_mesh("BRAVO", h2_wire)
+    assert len(d2["ALPHA"]) >= 1 and decode_mesh_v1(d2["ALPHA"][0])["ttl"] == 4
+    m_alpha.read_msg2(decode_mesh_v1(d2["ALPHA"][0])["payload"])
 
-    # Flight 3: ALPHA -> RELAY -> BRAVO
     h3_wire = encode_mesh_v1(MSG_TYPE_NOISE_HANDSHAKE, m_alpha.peer_id, m_bravo.peer_id, m_alpha.write_msg3(), ts_ms=1003, ttl=7)
-    out3 = relay.process_inbound(h3_wire, "link_alpha", links)
-    assert len(out3) == 1 and out3[0][0] == "link_bravo"
-    m_bravo.read_msg3(decode_mesh_v1(out3[0][1])["payload"])
+    d3 = flood_mesh("ALPHA", h3_wire)
+    assert len(d3["BRAVO"]) >= 1
+    m_bravo.read_msg3(decode_mesh_v1(d3["BRAVO"][0])["payload"])
     assert m_alpha.sas == m_bravo.sas
 
-    # Encrypted Morse message over 2 hops: ALPHA -> RELAY -> BRAVO
-    mesh_secret = "MESH RELAY TEST OK"
+    # Encrypted Morse message over 4 hops (6 nodes + loop): ALPHA -> R1 -> {R2,R3} -> R4 -> BRAVO
+    mesh_secret = "6 NODE DIAMOND MESH OK"
     mesh_morse = text_to_morse(mesh_secret)
     mesh_msg_id = os.urandom(8)
     mesh_ct = m_alpha.send_c.encrypt(encode_morse_tlv(mesh_msg_id, mesh_morse))
     mesh_wire = encode_mesh_v1(MSG_TYPE_NOISE_ENCRYPTED, m_alpha.peer_id, m_bravo.peer_id, mesh_ct, ts_ms=1004, ttl=7)
-    out_msg = relay.process_inbound(mesh_wire, "link_alpha", links)
-    assert len(out_msg) == 1 and out_msg[0][0] == "link_bravo" and len(out_msg[0][1]) == 256
-    pkt_at_bravo = decode_mesh_v1(out_msg[0][1])
-    assert pkt_at_bravo["ttl"] == 6
+    dm = flood_mesh("ALPHA", mesh_wire)
+    assert len(dm["BRAVO"]) >= 1 and len(dm["BRAVO"][0]) == 256
+    pkt_at_bravo = decode_mesh_v1(dm["BRAVO"][0])
+    assert pkt_at_bravo["ttl"] == 4  # 7 - 3 relay hops (R1, R2/R3, R4) = 4!
     dec_mesh = decode_morse_tlv(m_bravo.recv_c.decrypt(pkt_at_bravo["payload"]))
     assert dec_mesh["text"] == mesh_secret and dec_mesh["morse"] == mesh_morse
 
-    # Encrypted ACK over 2 hops: BRAVO -> RELAY -> ALPHA
+    # Encrypted ACK back across the 6-node mesh: BRAVO -> R4 -> {R2,R3} -> R1 -> ALPHA
     mesh_ack_ct = m_bravo.send_c.encrypt(bytes([NOISE_PAYLOAD_MORSE_ACK]) + mesh_msg_id)
     mesh_ack_wire = encode_mesh_v1(MSG_TYPE_NOISE_ENCRYPTED, m_bravo.peer_id, m_alpha.peer_id, mesh_ack_ct, ts_ms=1005, ttl=7)
-    out_ack = relay.process_inbound(mesh_ack_wire, "link_bravo", links)
-    assert len(out_ack) == 1 and out_ack[0][0] == "link_alpha"
-    dec_ack = m_alpha.recv_c.decrypt(decode_mesh_v1(out_ack[0][1])["payload"])
+    da = flood_mesh("BRAVO", mesh_ack_wire)
+    assert len(da["ALPHA"]) >= 1
+    dec_ack = m_alpha.recv_c.decrypt(decode_mesh_v1(da["ALPHA"][0])["payload"])
     assert dec_ack[0] == NOISE_PAYLOAD_MORSE_ACK and dec_ack[1:] == mesh_msg_id
 
-    # TTL=1 expiry check (must NOT forward)
+    # Verify TTL=1 expiry check (must NOT forward beyond R1)
     ttl1_wire = encode_mesh_v1(MSG_TYPE_NOISE_ENCRYPTED, m_alpha.peer_id, m_bravo.peer_id, b"\xAA" * 32, ts_ms=1006, ttl=1)
-    assert relay.process_inbound(ttl1_wire, "link_alpha", links) == []
-    assert relay.ttl_drops == 1
+    assert flood_mesh("ALPHA", ttl1_wire)["BRAVO"] == []
 
-    # Verify blind RELAY never saw any plaintext or Morse dots/dashes
-    for w in relay.observed_wires:
-        assert b"MESH" not in w and b"RELAY" not in w and b"-- ." not in w
-    print(f"  OK: 2-Hop E2EE Handshake + Morse + ACK succeeded via blind RELAY (SAS={m_alpha.sas:06d}, relayed={relay.forwarded}, dedup_drops={relay.dedup_drops}, ttl_drops={relay.ttl_drops})")
+    # Verify zero plaintext/Morse leakage across all 4 intermediate relays AND that loop dedup worked!
+    tot_fwd = sum(r.forwarded for r in relays.values())
+    tot_dedup = sum(r.dedup_drops for r in relays.values())
+    assert tot_dedup >= 5, "Diamond loop should trigger LRU deduplication!"
+    for r in relays.values():
+        for w in r.observed_wires:
+            assert b"DIAMOND" not in w and b"MESH" not in w and b"-- ." not in w
+    print(f"  OK: 6-Node / 4-Hop Diamond Mesh E2EE + ACK passed (SAS={m_alpha.sas:06d}, relayed={tot_fwd}, loop_dedup_drops={tot_dedup}, zero leakage)")
 
     print("\n=== [6/7] Hardware, KiCad S-Expression, BOM, SPICE, STL & LICENSE Audit ===")
     required_files = [

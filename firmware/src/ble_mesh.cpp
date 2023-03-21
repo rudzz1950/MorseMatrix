@@ -547,6 +547,31 @@ uint8_t BleMeshNode::activePeerHops() const {
     return (DEFAULT_ORIGIN_TTL >= ttl) ? (DEFAULT_ORIGIN_TTL - ttl + 1) : 1;
 }
 
+bool BleMeshNode::selectPeerByName(const String& nickname) {
+    for (size_t i = 0; i < _peers.size(); ++i) {
+        if (_peers[i].nickname.equalsIgnoreCase(nickname)) {
+            _activePeerIdx = static_cast<int>(i);
+            refreshOverallStatus();
+            Serial.printf("[MESH] Active peer switched to %s (%s)\n",
+                          _peers[i].nickname.c_str(), peerIdToHex(_peers[i].peerID).c_str());
+            return true;
+        }
+    }
+    return false;
+}
+
+void BleMeshNode::listPeersToSerial() const {
+    Serial.printf("[MESH] Known peers (%u):\n", static_cast<unsigned>(_peers.size()));
+    for (size_t i = 0; i < _peers.size(); ++i) {
+        const auto& p = _peers[i];
+        uint8_t hops = (DEFAULT_ORIGIN_TTL >= p.lastObservedTTL) ? (DEFAULT_ORIGIN_TTL - p.lastObservedTTL + 1) : 1;
+        Serial.printf("  %s %s (%s) | hops=%u | e2ee=%s\n",
+                      (static_cast<int>(i) == _activePeerIdx) ? "*" : "-",
+                      p.nickname.c_str(), peerIdToHex(p.peerID).c_str(),
+                      hops, p.noise.isEstablished() ? "LOCKED" : "PENDING");
+    }
+}
+
 void BleMeshNode::loop() {
     // Reap dropped outbound links
     for (size_t i = 0; i < MAX_OUTBOUND_LINKS; ++i) {
