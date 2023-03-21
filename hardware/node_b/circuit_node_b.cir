@@ -1,0 +1,45 @@
+* MorseMatrix BRAVO — Analog Power, Button RC Debounce & Buzzer/Haptic Driver Verification Netlist
+* Compatible with Ngspice / LTspice
+
+* 1. LiPo Battery -> AP2112K-3.3V LDO Rail (3.7V nominal, 180mA BLE TX burst load)
+V_BAT   vbat 0 DC 3.7
+R_SW5   vbat vbat_sw 0.05
+C_IN    vbat_sw 0 10u
+* Idealized LDO behavioral model (3.30V regulated, 85mOhm output impedance)
+E_LDO   v33_int 0 VALUE={MIN(3.3, V(vbat_sw)-0.12)}
+R_LDO   v33_int v33 0.085
+C_OUT   v33 0 10u
+I_ESP32 v33 0 PULSE(0.045 0.180 5m 10u 10u 2m 10m)
+
+* 2. Front Button DOT (GPIO32) RC Debounce Network (10k pull-up + 100nF => tau = 1.0ms)
+R_PU_DOT  v33 btn_dot 10k
+C_DB_DOT  btn_dot 0 100n
+* Simulated bouncy switch contact
+V_SW_CTL  sw_ctl 0 PULSE(0 5 1m 1u 1u 8m 20m)
+S_DOT     btn_dot 0 sw_ctl 0 SWMOD
+.MODEL SWMOD SW(Vt=2.5 Ron=0.2 Roff=10Meg)
+
+* 3. Piezo Buzzer Low-Side NPN Driver (GPIO25 -> 1k -> MMBT2222A)
+V_GPIO25  gpio25 0 PULSE(0 3.3 2m 1u 1u 0.66m 1.33m)
+R_BASE1   gpio25 q1_b 1k
+Q1        q1_c q1_b 0 Q2N2222A
+R_BZ      v33 q1_c 32
+L_BZ      v33 q1_c 1.2m
+D_FLY1    q1_c v33 D1N4148
+
+* 4. Battery ADC Voltage Divider (100k / 100k + 100nF -> GPIO34 ADC1_CH6)
+R_DIV_TOP vbat_sw vbat_adc 100k
+R_DIV_BOT vbat_adc 0 100k
+C_DIV     vbat_adc 0 100n
+
+.MODEL Q2N2222A NPN(BF=150 IS=1e-14 VAF=100)
+.MODEL D1N4148 D(IS=2.5n RS=0.568 N=1.75)
+
+.TRAN 10u 15m
+.CONTROL
+  run
+  meas tran v33_min MIN v(v33)
+  meas tran vbat_adc_avg AVG v(vbat_adc)
+  meas tran ib_q1 MAX i(V_GPIO25)
+.ENDC
+.END

@@ -1,0 +1,42 @@
+{
+  "board_dimensions_mm": [
+    76.0,
+    46.0,
+    1.6
+  ],
+  "component_count_per_node": 46,
+  "nodes": {
+    "node_a": {
+      "callsign": "ALPHA",
+      "soldermask": "Red",
+      "sidetone_hz": 780,
+      "bom_unit_cost_usd": 10.71,
+      "est_pcb_fab_usd_ea": 1.8,
+      "est_total_unit_cost_usd": 16.01
+    },
+    "node_b": {
+      "callsign": "BRAVO",
+      "soldermask": "Blue",
+      "sidetone_hz": 660,
+      "bom_unit_cost_usd": 10.71,
+      "est_pcb_fab_usd_ea": 1.8,
+      "est_total_unit_cost_usd": 16.01
+    }
+  },
+  "electrical_verification": {
+    "ldo_margin_ratio": 2.86,
+    "ldo_peak_dissipation_mw": 189.0,
+    "ldo_peak_temp_rise_c": 34.0,
+    "button_rc_tau_ms": 1.0,
+    "i2c_rise_time_ns": 159.3,
+    "i2c_fast_mode_limit_ns": 300.0,
+    "npn_base_current_ma": 2.6,
+    "npn_forced_sat_capability_ma": 104.0,
+    "adc_voltage_range_v": [
+      1.65,
+      2.1
+    ],
+    "adc_divider_quiescent_ua": 18.5,
+    "estimated_battery_runtime_hours": 18.2
+  }
+}

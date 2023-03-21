@@ -1,0 +1,19 @@
+# PlatformIO / ESP32 build artifacts
+firmware/.pio/
+firmware/.vscode/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# KiCad backups & autosaves
+*-backups/
+*.kicad_pcb-bak
+*.kicad_sch-bak
+*.lck
+fp-info-cache
+
+# OS junk
+.DS_Store
+Thumbs.db
+_repo_stage/

@@ -1,131 +1,100 @@
-# Morse Code Encoder/Decoder with LCD Display
+# MorseMatrix — End-to-End Encrypted Morse Code over ESP32 BLE Mesh
 
-[![Arduino](https://img.shields.io/badge/Arduino-Compatible-00979D?style=flat&logo=arduino&logoColor=white)](https://www.arduino.cc/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![ESP32](https://img.shields.io/badge/ESP32-WROOM--32E-E7352C?style=flat&logo=espressif&logoColor=white)](https://www.espressif.com/)
+[![BLE Mesh](https://img.shields.io/badge/Bluetooth-BLE%205.0%20Mesh-0082FC?style=flat&logo=bluetooth&logoColor=white)](https://www.bluetooth.com/)
+[![Encryption](https://img.shields.io/badge/E2EE-Noise__XX__25519__ChaChaPoly__SHA256-16A34A?style=flat)](https://noiseprotocol.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A versatile Arduino project that converts text to Morse code and vice versa, featuring an LCD display and audio output. This project supports letters, numbers, and special characters, with additional features like ROT-13 encoding and interactive modes.
+**MorseMatrix** is a complete, end-to-end hardware and firmware project by **Anirudh Bharadwaj** enabling two pocket-sized **ESP32** handheld devices (**Node A — `ALPHA`** and **Node B — `BRAVO`**) to discover each other automatically over Bluetooth Low Energy and exchange **end-to-end encrypted Morse code**.
 
-## Table of Contents
-- [Features](#features)
-- [Hardware Requirements](#hardware-requirements)
-- [Circuit Diagram](#circuit-diagram)
-- [Installation](#installation)
-- [Usage](#usage)
-- [Troubleshooting](#troubleshooting)
-- [License](#license)
+Users tap out Morse messages directly on **two tactile front-panel buttons (`DOT` and `DASH`)** and press both buttons together to encrypt and transmit. All traffic is protected with **Noise_XX_25519_ChaChaPoly_SHA256** mutual authentication, forward secrecy, Poly1305 tamper rejection, 1024-packet replay protection, and **256-byte PKCS#7 bucket padding** so passive Bluetooth sniffers see neither the Morse symbols nor message length.
 
-## Features
+---
 
-- **Text to Morse Code Conversion**: Converts any text input to Morse code
-- **Morse to Text Decoding**: Decodes Morse code back to text
-- **Audio Output**: Plays Morse code through a speaker
-- **ROT-13 Encoding**: Includes ROT-13 text transformation
-- **LCD Display**: Shows both Morse code and ROT-13 output
-- **Serial Monitor Interface**: For easy input/output
-- **Auto-scrolling**: For messages longer than the display width
-- **Special Character Support**: Handles common punctuation and symbols
+## Key Features
 
-## Hardware Requirements
+- **Two-Button Front-Panel Morse Keyer**:
+  - **Left Button (`SW1`, `GPIO32`)**: Tap for **Dot (`.`)** | Hold `1.1 s` for **Backspace**
+  - **Right Button (`SW2`, `GPIO33`)**: Tap for **Dash (`-`)** | Hold `1.4 s` for **Silent / Haptic-Only Mode**
+  - **Chord (`DOT + DASH` together)**: Encrypt via Noise XX & transmit over BLE
+  - Automatic letter commit (`0.7 s` pause) and word separator `/` (`1.7 s` pause) with live decoded preview on the 0.96" OLED
+- **End-to-End Encryption (`Noise_XX_25519_ChaChaPoly_SHA256`)**:
+  - Ephemeral + static Curve25519 Diffie-Hellman mutual authentication & forward secrecy
+  - ChaCha20-Poly1305 AEAD ciphertext with 1024-packet sliding-window replay defense
+  - 6-digit Short Authentication String (SAS) displayed on both OLED screens
+  - Every Noise handshake and Morse message frame padded to a fixed `256`-byte stride
+- **Complete Custom Hardware for Both Devices (Node A & Node B)**:
+  - Custom 2-layer KiCad 8 schematics & routed PCBs (`76.0 × 46.0 × 1.6 mm`) with ESP32-WROOM-32E, RF antenna keep-out zone, USB-C + CP2102N auto-programmer, TP4056 LiPo charger, AP2112K-3.3 LDO, ESD/debounce front buttons, piezo buzzer + coin vibration motor drivers, and WS2812B RGB status LED
+  - JLCPCB-ready BOMs (`bom_node_*.csv`), Pick-and-Place CPLs (`cpl_node_*.csv`), and SPICE verification netlists (`circuit_node_*.cir`)
+  - Parametric 3D-printable OpenSCAD & STL pocket enclosures (`81.2 × 51.2 × 20.0 mm`) with blind-usable tactile DOT/DASH keycaps
 
-- Arduino board (Uno, Nano, or similar)
-- 16x2 LCD display (with or without I2C)
-- Speaker or buzzer (8Ω, 0.5W)
-- Jumper wires
-- Breadboard
-- 10KΩ potentiometer (for LCD contrast adjustment)
-- 220Ω resistor (for speaker)
+---
 
-## Circuit Diagram
+## Hardware Visuals
 
-![Morse Code Circuit Diagram](circuit_diagram.png)
+### System Schematic (Node A — ALPHA)
+![MorseMatrix Node A Schematic](hardware/node_a/renders/schematic_node_a.png)
 
-### Connections
+### 2-Layer PCB Layout (Node A — Crimson & Node B — Cobalt)
+![MorseMatrix Node A PCB](hardware/node_a/renders/pcb_layout_node_a.png)
+![MorseMatrix Node B PCB](hardware/node_b/renders/pcb_layout_node_b.png)
 
-#### LCD Display (16x2)
-| LCD Pin | Arduino Pin |
-|---------|-------------|
-| VSS     | GND         |
-| VDD     | 5V          |
-| V0      | Potentiometer center pin |
-| RS      | 12          |
-| RW      | GND         |
-| EN      | 11          |
-| D4      | 2           |
-| D5      | 3           |
-| D6      | 4           |
-| D7      | 5           |
-| A       | 5V          |
-| K       | GND         |
+### 3D Pocket Enclosures, Exploded Stack & Internal Cutaway
+![MorseMatrix 3D Enclosure Showcase](hardware/enclosure/renders/morsematrix_3d_enclosure_showcase.png)
 
-#### Speaker
-- Positive terminal → 220Ω resistor → Digital Pin 6
-- Negative terminal → GND
+---
 
-#### Potentiometer
-- Left pin → 5V
-- Right pin → GND
-- Center pin → LCD V0
+## Repository Structure
 
-## Installation
+```text
+MorseMatrix/
+├── LICENSE                                  # MIT License (Copyright (c) 2023 Anirudh Bharadwaj)
+├── README.md                                # Project overview & quickstart
+├── PROJECT_ARCHITECTURE.md                  # Detailed protocol, electrical & mechanical guide
+├── Morse.c                                  # Original Arduino Uno + 16x2 LCD Morse prototype
+├── circuit_diagram.png                      # Original breadboard prototype diagram
+├── firmware/                                # ESP32 PlatformIO/Arduino E2EE BLE Mesh firmware
+│   ├── platformio.ini                       # Targets: [env:node_a_alpha] & [env:node_b_bravo]
+│   ├── include/                             # board_config.h, morse_codec.h, mesh_packet.h, noise_xx.h, ble_mesh.h
+│   └── src/                                 # main.cpp + protocol, crypto & NimBLE implementations
+├── hardware/
+│   ├── node_a/                              # Device 1 (ALPHA): KiCad 8 sch/pcb/pro, BOM, CPL, SPICE, renders
+│   ├── node_b/                              # Device 2 (BRAVO): KiCad 8 sch/pcb/pro, BOM, CPL, SPICE, renders
+│   ├── enclosure/                           # Parametric OpenSCAD + 6x 3D-printable STL shells & keycaps
+│   └── scripts/                             # Reproducible hardware & 3D enclosure generators
+└── tests/
+    └── test_e2ee_morse_protocol.py          # End-to-end cryptographic, protocol & hardware audit suite
+```
 
-1. Connect all components as per the wiring diagram
-2. Open the `Morse.ino` file in Arduino IDE
-3. Select the correct board and port from the Tools menu
-4. Upload the sketch to your Arduino
+---
 
-## Usage
+## Quickstart: Flash & Verify
 
-1. Open the Serial Monitor (Ctrl+Shift+M or Tools > Serial Monitor)
-2. Ensure the baud rate is set to 9600
-3. Type your message and press Enter
-4. The message will be:
-   - Displayed in Morse code on the top line of the LCD
-   - Shown in ROT-13 on the bottom line
-   - Played as audio through the speaker
-   - Printed to the Serial Monitor with input and decoded output
+### 1. Flash Both ESP32 Devices (PlatformIO)
+```bash
+cd firmware
+# Device 1 (Node A — ALPHA, 780 Hz sidetone)
+pio run -e node_a_alpha -t upload
 
-## Morse Code Timing
+# Device 2 (Node B — BRAVO, 660 Hz sidetone)
+pio run -e node_b_bravo -t upload
+```
 
-- Dot: 1 unit (200ms by default)
-- Dash: 3 units
-- Space between elements: 1 unit
-- Space between characters: 3 units
-- Space between words: 7 units
+### 2. Run the End-to-End Verification Suite
+```bash
+python tests/test_e2ee_morse_protocol.py
+```
 
-## Supported Characters
+### 3. Manufacture PCBs & 3D-Print Enclosures
+- Open `hardware/node_a/MorseMatrix_NODEA.kicad_pcb` and `hardware/node_b/MorseMatrix_NODEB.kicad_pcb` in KiCad 8, export Gerbers, and submit with `bom_node_*.csv` and `cpl_node_*.csv`.
+- Print `hardware/enclosure/node_{a,b}_{bottom,top,keycaps}.stl` at `0.2 mm` layer height (PLA/PETG) and install 4× M2.5×4 mm heat-set brass inserts + 4× M2.5×12 mm screws per unit.
 
-- **Letters**: A-Z (case insensitive)
-- **Numbers**: 0-9
-- **Special Characters**: Space, ., , ? / @ : ; ( ) & = + _ " ' !
+For full GPIO pinouts, electrical verification margins, and protocol frame diagrams, see [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md).
 
-## Customization
-
-You can adjust the following constants in the code:
-
-- `dotLength`: Duration of a dot in milliseconds (default: 200ms)
-- `speakerPin`: Pin connected to the speaker (default: 6)
-- `scrollDelay`: Time between display scrolls (default: 500ms)
-
-## Troubleshooting
-
-- **No Display**: Check contrast adjustment and connections
-- **No Sound**: Verify speaker connections and try a different pin
-- **Garbled Text**: Ensure baud rate is set to 9600 in Serial Monitor
-
-## Future Enhancements
-
-- Menu system for different operations
-- Practice mode with random words
-- Adjustable speed control
-- Message storage using EEPROM
-- Battery level indicator
-- LCD brightness control
+---
 
 ## License
 
-This project is open source and available under the MIT License.
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for full details.
 
-## Author
-
-Anirudh Bharadwaj
-anirudh21india@gmail.com
+**Author:** Anirudh Bharadwaj (`anirudh21india@gmail.com`)

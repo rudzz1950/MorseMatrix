@@ -1,0 +1,47 @@
+Comment,Designator,Footprint,LCSC Part #,Qty,Unit Price (USD),Line Total (USD),Description
+ESP32-WROOM-32E-N4,U1,RF_Module:ESP32-WROOM-32E,C701341,1,2.85,2.85,ESP32 Wi-Fi+BLE 5.0 MCU Module (4MB Flash)
+CP2102N-A02-GQFN28,U2,Package_DFN_QFN:QFN-28-1EP_5x5mm,C964632,1,1.65,1.65,USB-to-UART Bridge (auto-program)
+TP4056-42-ESOP8,U3,Package_SO:SOIC-8-1EP_3.9x4.9mm,C16581,1,0.18,0.18,1S LiPo Linear Charger (500mA)
+AP2112K-3.3TRG1,U4,Package_TO_SOT_SMD:SOT-23-5,C51118,1,0.14,0.14,600mA Low-Dropout 3.3V LDO Regulator
+USB4105-GF-A,J1,Connector_USB:USB_C_Receptacle_16P,C2765186,1,0.42,0.42,USB Type-C 16-Pin Power/Data Port
+S2B-PH-SM4-TB,J2,Connector_JST:JST_PH_S2B-PH-SM4,C295747,1,0.16,0.16,JST-PH 2-Pin 3.7V 1000mAh LiPo Header
+OLED_0.96_SSD1306,J3,Connector_PinHeader_2.54mm:1x04,C124375,1,2.40,2.40,0.96-inch 128x64 I2C OLED Module Header
+B3F-4055_DOT,SW1,Button_Switch_THT:SW_PUSH_12mm,C318884,1,0.32,0.32,Front Button 1 — DOT (.) Tactile Switch
+B3F-4055_DASH,SW2,Button_Switch_THT:SW_PUSH_12mm,C318884,1,0.32,0.32,Front Button 2 — DASH (-) Tactile Switch
+TS-1187A_EN,SW3,Button_Switch_SMD:SW_SPST_3x6mm,C318884,1,0.06,0.06,ESP32 EN Reset Tactile Switch
+TS-1187A_BOOT,SW4,Button_Switch_SMD:SW_SPST_3x6mm,C318884,1,0.06,0.06,ESP32 GPIO0 Boot Switch
+MSK-12C02_PWR,SW5,Button_Switch_SMD:SW_SPDT_MSK12C02,C431540,1,0.12,0.12,Main Battery Power Slide Switch
+MLT-8530_BUZZER,BZ1,Buzzer_Beeper:Buzzer_8.5x8.5mm,C94599,1,0.48,0.48,SMD Magnetic Piezo Buzzer (750Hz Morse)
+C1026B002F_HAPTIC,M1,Motor:Coin_Vib_10mm_Pads,C5149234,1,0.85,0.85,10mm Coin Vibration Motor (Silent Morse)
+WS2812B-2020,LED1,LED_SMD:LED_WS2812B_2020,C2976072,1,0.12,0.12,Addressable RGB E2EE Status LED
+MMBT2222A,Q1,Package_TO_SOT_SMD:SOT-23,C8512,1,0.03,0.03,Buzzer Low-Side NPN Driver
+MMBT2222A,Q2,Package_TO_SOT_SMD:SOT-23,C8512,1,0.03,0.03,Haptic Motor Low-Side NPN Driver
+MMBT2222A,Q3,Package_TO_SOT_SMD:SOT-23,C8512,1,0.03,0.03,Auto-Program DTR/RTS NPN #1
+MMBT2222A,Q4,Package_TO_SOT_SMD:SOT-23,C8512,1,0.03,0.03,Auto-Program DTR/RTS NPN #2
+USBLC6-2SC6,D1,Package_TO_SOT_SMD:SOT-23-6,C7519,1,0.08,0.08,USB-C D+/D- TVS ESD Protection
+PESD5V0S1BL,D2,Diode_SMD:D_SOD-882,C383211,1,0.04,0.04,DOT Button TVS ESD Clamp
+PESD5V0S1BL,D3,Diode_SMD:D_SOD-882,C383211,1,0.04,0.04,DASH Button TVS ESD Clamp
+1N4148W,D4,Diode_SMD:D_SOD-123,C81598,1,0.02,0.02,Buzzer Inductive Flyback Clamp
+1N5819WS,D5,Diode_SMD:D_SOD-323,C191023,1,0.03,0.03,Haptic Motor Schottky Flyback Diode
+5.1k 1%,R1,Resistor_SMD:R_0603_1608Metric,C23186,1,0.01,0.01,USB-C CC1 Pulldown
+5.1k 1%,R2,Resistor_SMD:R_0603_1608Metric,C23186,1,0.01,0.01,USB-C CC2 Pulldown
+2.4k 1%,R3,Resistor_SMD:R_0603_1608Metric,C22959,1,0.01,0.01,TP4056 500mA Charge Current Prog
+10k 1%,R4,Resistor_SMD:R_0603_1608Metric,C25804,1,0.01,0.01,ESP32 EN Pull-up
+4.7k 1%,R5,Resistor_SMD:R_0603_1608Metric,C23162,1,0.01,0.01,I2C SDA Pull-up
+4.7k 1%,R6,Resistor_SMD:R_0603_1608Metric,C23162,1,0.01,0.01,I2C SCL Pull-up
+10k 1%,R7,Resistor_SMD:R_0603_1608Metric,C25804,1,0.01,0.01,DOT Button Pull-up
+10k 1%,R8,Resistor_SMD:R_0603_1608Metric,C25804,1,0.01,0.01,DASH Button Pull-up
+1k 1%,R9,Resistor_SMD:R_0603_1608Metric,C21190,1,0.01,0.01,Buzzer NPN Base Resistor
+1k 1%,R10,Resistor_SMD:R_0603_1608Metric,C21190,1,0.01,0.01,Haptic NPN Base Resistor
+330R 1%,R11,Resistor_SMD:R_0603_1608Metric,C23138,1,0.01,0.01,WS2812B Data Series Resistor
+100k 1%,R12,Resistor_SMD:R_0603_1608Metric,C25803,1,0.01,0.01,VBAT Sense Divider Top
+100k 1%,R13,Resistor_SMD:R_0603_1608Metric,C25803,1,0.01,0.01,VBAT Sense Divider Bottom
+10uF 10V X5R,C1,Capacitor_SMD:C_0805_2012Metric,C15850,1,0.02,0.02,TP4056 VBUS Input Bulk Cap
+10uF 10V X5R,C2,Capacitor_SMD:C_0805_2012Metric,C15850,1,0.02,0.02,LDO Input Bulk Cap
+10uF 10V X5R,C3,Capacitor_SMD:C_0805_2012Metric,C15850,1,0.02,0.02,3V3 Rail Bulk Decoupling Cap
+100nF 16V X7R,C4,Capacitor_SMD:C_0603_1608Metric,C14663,1,0.01,0.01,ESP32 3V3 Local Decoupling
+1uF 16V X5R,C5,Capacitor_SMD:C_0603_1608Metric,C15849,1,0.01,0.01,ESP32 EN Reset Timing Cap
+100nF 16V X7R,C6,Capacitor_SMD:C_0603_1608Metric,C14663,1,0.01,0.01,CP2102N Decoupling Cap
+100nF 16V X7R,C7,Capacitor_SMD:C_0603_1608Metric,C14663,1,0.01,0.01,DOT Button Hardware Debounce
+100nF 16V X7R,C8,Capacitor_SMD:C_0603_1608Metric,C14663,1,0.01,0.01,DASH Button Hardware Debounce
+100nF 16V X7R,C9,Capacitor_SMD:C_0603_1608Metric,C14663,1,0.01,0.01,VBAT ADC Anti-Aliasing Cap

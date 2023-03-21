@@ -1,0 +1,68 @@
+{
+  "node_a_bottom": {
+    "file": "node_a_bottom.stl",
+    "triangles": 516,
+    "extents_mm": [
+      81.2,
+      51.2,
+      11.5
+    ],
+    "volume_cm3": 14.66,
+    "is_volume_positive": true
+  },
+  "node_a_top": {
+    "file": "node_a_top.stl",
+    "triangles": 528,
+    "extents_mm": [
+      81.2,
+      51.2,
+      8.5
+    ],
+    "volume_cm3": 12.04,
+    "is_volume_positive": true
+  },
+  "node_a_keycaps": {
+    "file": "node_a_keycaps.stl",
+    "triangles": 644,
+    "extents_mm": [
+      56.8,
+      15.2,
+      6.7
+    ],
+    "volume_cm3": 1.75,
+    "is_volume_positive": true
+  },
+  "node_b_bottom": {
+    "file": "node_b_bottom.stl",
+    "triangles": 516,
+    "extents_mm": [
+      81.2,
+      51.2,
+      11.5
+    ],
+    "volume_cm3": 14.66,
+    "is_volume_positive": true
+  },
+  "node_b_top": {
+    "file": "node_b_top.stl",
+    "triangles": 528,
+    "extents_mm": [
+      81.2,
+      51.2,
+      8.5
+    ],
+    "volume_cm3": 12.04,
+    "is_volume_positive": true
+  },
+  "node_b_keycaps": {
+    "file": "node_b_keycaps.stl",
+    "triangles": 644,
+    "extents_mm": [
+      56.8,
+      15.2,
+      6.7
+    ],
+    "volume_cm3": 1.75,
+    "is_volume_positive": true
+  }
+}
