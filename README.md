@@ -51,8 +51,6 @@ MorseMatrix/
 ├── LICENSE                                  # MIT License (Copyright (c) 2023 Anirudh Bharadwaj)
 ├── README.md                                # Project overview & quickstart
 ├── PROJECT_ARCHITECTURE.md                  # Detailed protocol, electrical & mechanical guide
-├── Morse.c                                  # Original Arduino Uno + 16x2 LCD Morse prototype
-├── circuit_diagram.png                      # Original breadboard prototype diagram
 ├── firmware/                                # ESP32 PlatformIO/Arduino E2EE BLE Mesh firmware
 │   ├── platformio.ini                       # Targets: [env:node_a_alpha] & [env:node_b_bravo]
 │   ├── include/                             # board_config.h, morse_codec.h, mesh_packet.h, noise_xx.h, ble_mesh.h
