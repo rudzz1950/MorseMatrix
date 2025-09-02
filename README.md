@@ -127,5 +127,5 @@ This project is open source and available under the MIT License.
 
 ## Author
 
-[Your Name]  
-[Your Contact Information]
+Anirudh Bharadwaj
+anirudh21india@gmail.com
